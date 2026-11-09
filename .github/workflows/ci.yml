@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: rhysd/action-setup-vim@v1
+      - uses: actions/checkout@v7
+        with:
+          repository: junegunn/vader.vim
+          path: vader.vim
+      - uses: actions/checkout@v7
+        with:
+          path: vim-wordmotion
+      - name: Run Vader tests
+        env:
+          VADER_OUTPUT_FILE: /dev/stderr  # Needed without -es (silent Ex mode).
+        # -N (nocompatible), -u NORC (no vimrc, still loads plugins), -i NONE (no viminfo).
+        # Avoid -es, which breaks Visual mode(1) checks in tests/fold.vader.
+        run: vim --not-a-term -N -u NORC -i NONE --cmd 'set runtimepath=vader.vim,vim-wordmotion' '+Vader! vim-wordmotion/tests/*.vader'
