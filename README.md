@@ -1,5 +1,8 @@
 # More useful word motions for Vim
 
+[![CI][ci-badge]][ci-url]
+[![Vim 7.4+][vim-badge]][vim-url]
+
 This is one word under Vim's definition:
 
 ```
@@ -93,3 +96,8 @@ characters:
 Use `g:wordmotion_uppercase_spaces` to designate extra space characters for
 uppercase motions. These are separate from `g:wordmotion_spaces`. There are
 no extra space characters for uppercase motions by default.
+
+[ci-badge]: https://github.com/chaoren/vim-wordmotion/actions/workflows/ci.yml/badge.svg
+[ci-url]: https://github.com/chaoren/vim-wordmotion/actions/workflows/ci.yml
+[vim-badge]: https://img.shields.io/badge/vim-7.4%2B-green
+[vim-url]: https://vimhelp.org/version7.txt.html#version-7.4
