@@ -1,7 +1,7 @@
 # More useful word motions for Vim
 
 [![CI][ci-badge]][ci-url]
-[![Vim 7.4+][vim-badge]][vim-url]
+[![Vim 8.2+][vim-badge]][vim-url]
 
 This is one word under Vim's definition:
 
@@ -99,5 +99,5 @@ no extra space characters for uppercase motions by default.
 
 [ci-badge]: https://github.com/chaoren/vim-wordmotion/actions/workflows/ci.yml/badge.svg
 [ci-url]: https://github.com/chaoren/vim-wordmotion/actions/workflows/ci.yml
-[vim-badge]: https://img.shields.io/badge/vim-7.4%2B-green
-[vim-url]: https://vimhelp.org/version7.txt.html#version-7.4
+[vim-badge]: https://img.shields.io/badge/vim-8.2%2B-green
+[vim-url]: https://vimhelp.org/version8.txt.html#version-8.2

@@ -104,3 +104,132 @@ Do (Delete four words after moving around):
 
 Expect (Four words in the middle deleted):
   abc_defVwxYz
+
+Given (CamelCase lines for linewise visual text objects):
+  fooBar bazQux
+  oneTwo threeFour
+
+Execute (Viw switches linewise visual to characterwise):
+  normal Viw
+  AssertEqual 'v', mode()
+  normal d
+
+Expect (First word deleted):
+  Bar bazQux
+  oneTwo threeFour
+
+Do (Vjiw extends forward in characterwise visual):
+  lVjiwd
+
+Expect (Selection extended forward through word on next line):
+  fTwo threeFour
+
+Do (Vkiw extends backward in characterwise visual):
+  j$Vkiwd
+
+Expect (Selection extended backward through word on previous line):
+  fooBar baz
+
+Given (CamelCase text for <Cmd> checks):
+  fooBar bazQux oneTwo
+
+Execute (<Cmd> mappings do not trigger CmdlineEnter):
+  let cmdline_entered = 0
+  augroup wordmotion_test_cmdline
+    autocmd!
+    autocmd CmdlineEnter * let cmdline_entered += 1
+  augroup END
+  try
+    normal w
+    normal vw
+    execute "normal! \<Esc>"
+    normal dw
+    normal .
+    normal viw
+    execute "normal! \<Esc>"
+    normal daw
+    AssertEqual 0, cmdline_entered
+  finally
+    augroup wordmotion_test_cmdline
+      autocmd!
+    augroup END
+    augroup! wordmotion_test_cmdline
+  endtry
+
+Execute (<Cmd> visual motion preserves previous Visual marks):
+  normal v2l
+  execute "normal! \<Esc>"
+  let before_start = getpos("'<")
+  let before_end = getpos("'>")
+  normal wvw
+  AssertEqual 'v', mode()
+  AssertEqual before_start, getpos("'<")
+  AssertEqual before_end, getpos("'>")
+  execute "normal! \<Esc>"
+
+Given (CamelCase text for dot-repeat):
+  fooBar bazQux oneTwo
+
+Do (Dot-repeat repeats dw):
+  dw.
+
+Expect (First two CamelCase words deleted):
+  bazQux oneTwo
+
+Do (Dot-repeat repeats daw):
+  daw.
+
+Expect (First two CamelCase words deleted):
+  bazQux oneTwo
+
+Given (Three words for Select-mode <C-O> regression):
+  foo bar baz
+  one two three
+
+Execute (Select-mode <C-O> with iw does not corrupt buffer):
+  call cursor(1, 6)
+  execute "normal gh\<C-O>iw\<Esc>"
+  AssertEqual 'foo bar baz', getline(1)
+  call cursor(1, 6)
+  execute "normal gH\<C-O>iw\<Esc>"
+  AssertEqual 'foo bar baz', getline(1)
+  call cursor(1, 6)
+  execute "normal g\<C-H>\<C-O>iw\<Esc>"
+  AssertEqual 'foo bar baz', getline(1)
+  call cursor(1, 6)
+  execute "normal gH\<C-O>j\<C-O>iw\<Esc>"
+  AssertEqual ['foo bar baz', 'one two three'], getline(1, 2)
+
+Given (Text for virtualedit backwards selection):
+  foo bar
+  baz
+
+Execute (virtualedit=all backwards selection past EOL extends backward):
+  Save &virtualedit
+  try
+    set virtualedit=all
+    call cursor(1, 7)
+    normal 5lv2hiwd
+  finally
+    Restore &virtualedit
+  endtry
+
+Expect (Previous word deleted, next line untouched):
+  foo 
+  baz
+
+Given (Tab-indented text for virtualedit backwards selection):
+  foo	bar
+
+Execute (virtualedit=all backwards selection inside tab extends backward):
+  Save &virtualedit
+  try
+    set virtualedit=all
+    call cursor(1, 4)
+    normal 3lvhiwd
+  finally
+    Restore &virtualedit
+  endtry
+
+Expect (Word before tab deleted):
+  bar
