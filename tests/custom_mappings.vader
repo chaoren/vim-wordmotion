@@ -223,3 +223,43 @@ Execute (Check no mappings even with prefix):
     Assert maparg('<Plug>WordMotion_'  . map, 'c') =~# 'wordmotion#current('
   endfor
   Assert !hasmapto('<Plug>WordMotion_', 'nvxsoilc')
+
+Execute (Reload preserves user-remapped key when another key maps to <Plug>):
+  try
+    nnoremap w W
+    nmap <Leader>w <Plug>WordMotion_w
+    let g:wordmotion_nomap = 1
+    call wordmotion#reload()
+    AssertEqual 'W', maparg('w', 'n')
+  finally
+    silent! nunmap w
+    silent! nunmap <Leader>w
+  endtry
+
+Execute (Reload handles buffer-local mapping without E31 or cpoptions leak):
+  Save &cpoptions
+  try
+    nunmap w
+    nmap <buffer> w <Plug>WordMotion_w
+    set cpoptions-=c
+    let saved_cpo = &cpoptions
+    call wordmotion#reload()
+    AssertEqual saved_cpo, &cpoptions
+    Assert maparg('<Plug>WordMotion_w', 'n') =~# 'wordmotion#motion('
+  finally
+    silent! nunmap <buffer> w
+    Restore &cpoptions
+  endtry
+
+Execute (Reload succeeds when g:loaded_wordmotion is unset under Vi cpoptions):
+  Save &cpoptions
+  try
+    unlet! g:loaded_wordmotion
+    set cpoptions&vi
+    let saved_cpo = &cpoptions
+    call wordmotion#reload()
+    AssertEqual saved_cpo, &cpoptions
+    AssertEqual '<Plug>WordMotion_w', maparg('w', 'n')
+  finally
+    Restore &cpoptions
+  endtry

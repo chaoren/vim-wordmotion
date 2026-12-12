@@ -3,119 +3,110 @@ if exists('g:loaded_wordmotion')
 endif
 let g:loaded_wordmotion = 1
 
-let s:_ = {}
+let s:save_cpo = &cpoptions
+set cpoptions&vim
 
-if exists('*wordmotion#init')
-	call wordmotion#init()
+let s:FLAGS = {'w': '', 'e': 'e', 'b': 'b', 'ge': 'be'}
+let s:INNER = {'aw': 0, 'iw': 1}
+
+if !exists('s:existing')
+	let s:existing = []
 endif
 
-let s:_.cpo = &cpoptions
-set cpoptions-=<
-
-if exists('s:existing')
-	for s:_.mapping in s:existing
-		let s:_.mode = s:_.mapping['mode']
-		let s:_.unmap = s:_.mode . 'unmap'
-		let s:_.lhs = s:_.mapping['lhs']
-		let s:_.rhs = s:_.mapping['rhs']
-		if hasmapto(s:_.rhs, s:_.mode)
-			execute s:_.unmap s:_.lhs
+function! s:clear_existing() abort
+	for l:entry in s:existing
+		let l:map = maparg(l:entry.lhs, l:entry.mode, 0, 1)
+		if !empty(l:map) && !l:map.buffer && l:map.rhs ==# l:entry.rhs
+			execute l:entry.mode . 'unmap' l:entry.lhs
 		endif
 	endfor
-endif
-let s:existing = []
-function s:_.add_existing(mode, lhs, rhs)
-	call add(s:existing, {'mode' : a:mode, 'lhs' : a:lhs, 'rhs' : a:rhs})
+	let s:existing = []
 endfunction
 
-let s:_.prefix = get(g:, 'wordmotion_prefix', '')
-let s:_.mappings = get(g:, 'wordmotion_mappings', {})
-let s:_.uspaces = get(g:, 'wordmotion_uppercase_spaces', [])
-if exists('g:wordmotion_nomap')
-	let s:_.nomap = g:wordmotion_nomap
-else
-	let s:_.nomap = get(g:, 'wordmotion_disable_default_mappings', 0)
-endif
+function! s:define_map(mode, cmd, flags, lhs, rhs) abort
+	if empty(a:lhs)
+		return
+	endif
+	let l:parts = [a:mode . a:cmd] + (empty(a:flags) ? [] : [a:flags]) + [a:lhs, a:rhs]
+	execute join(l:parts, ' ')
+	call add(s:existing, {'mode': a:mode, 'lhs': a:lhs, 'rhs': a:rhs})
+endfunction
 
-let s:_.plug = '<Plug>WordMotion_'
-let s:_.flags = {'w' : '', 'e' : 'e', 'b' : 'b', 'ge' : 'be'}
+function! s:setup() abort
+	if exists('*wordmotion#init')
+		call wordmotion#init()
+	endif
 
-let s:_.motions = ['w', 'e', 'b', 'ge']
-if !empty(s:_.uspaces)
-	let s:_.motions += ['W', 'E', 'B', 'gE']
-endif
+	call s:clear_existing()
 
-for s:_.motion in s:_.motions
-	for s:_.mode in ['n', 'x', 'o']
-		let s:_.map = s:_.plug . s:_.motion
-		let s:_.m = printf("'%s'", s:_.mode)
-		let s:_.f = printf("'%s'", s:_.flags[tolower(s:_.motion)])
-		let s:_.u = s:_.motion =~# '\u'
-		let s:_.args = join(['v:count1', s:_.m, s:_.f, s:_.u, '[]'], ', ')
-		let s:_.rhs = printf(':<C-U>call wordmotion#motion(%s)<CR>', s:_.args)
-		execute s:_.mode . 'noremap' '<silent>' s:_.map s:_.rhs
-		call s:_.add_existing(s:_.mode, s:_.map, s:_.rhs)
-		if s:_.nomap
-			continue
-		endif
-		let s:_.lhs = get(s:_.mappings, s:_.motion, s:_.prefix . s:_.motion)
-		if !empty(s:_.lhs)
-			execute s:_.mode . 'map' '<silent>' s:_.lhs s:_.map
-			call s:_.add_existing(s:_.mode, s:_.lhs, s:_.map)
+	let l:prefix = get(g:, 'wordmotion_prefix', '')
+	let l:mappings = get(g:, 'wordmotion_mappings', {})
+	let l:uspaces = get(g:, 'wordmotion_uppercase_spaces', [])
+	if exists('g:wordmotion_nomap')
+		let l:nomap = g:wordmotion_nomap
+	else
+		let l:nomap = get(g:, 'wordmotion_disable_default_mappings', 0)
+	endif
+
+	let l:motions = ['w', 'e', 'b', 'ge']
+	if !empty(l:uspaces)
+		let l:motions += ['W', 'E', 'B', 'gE']
+	endif
+
+	for l:motion in l:motions
+		let l:plug = '<Plug>WordMotion_' . l:motion
+		let l:flags = s:FLAGS[tolower(l:motion)]
+		let l:is_upper = l:motion =~# '\u'
+		for l:mode in ['n', 'x', 'o']
+			let l:rhs = printf("<Cmd>call wordmotion#motion(v:count1, '%s', '%s', %d, [])<CR>", l:mode, l:flags, l:is_upper)
+			call s:define_map(l:mode, 'noremap', '', l:plug, l:rhs)
+			if !l:nomap
+				let l:lhs = get(l:mappings, l:motion, l:prefix . l:motion)
+				call s:define_map(l:mode, 'map', '', l:lhs, l:plug)
+			endif
+		endfor
+	endfor
+
+	let l:objects = ['aw', 'iw']
+	if !empty(l:uspaces)
+		let l:objects += ['aW', 'iW']
+	endif
+
+	for l:obj in l:objects
+		let l:plug = '<Plug>WordMotion_' . l:obj
+		let l:is_inner = s:INNER[tolower(l:obj)]
+		let l:is_upper = l:obj =~# '\u'
+		for l:mode in ['x', 'o']
+			let l:rhs = printf("<Cmd>call wordmotion#object(v:count1, '%s', %d, %d)<CR>", l:mode, l:is_inner, l:is_upper)
+			call s:define_map(l:mode, 'noremap', '', l:plug, l:rhs)
+			if !l:nomap
+				let l:default_lhs = l:obj[0] . l:prefix . l:obj[1]
+				let l:lhs = get(l:mappings, l:obj, l:default_lhs)
+				call s:define_map(l:mode, 'map', '', l:lhs, l:plug)
+			endif
+		endfor
+	endfor
+
+	let l:cwords = ['<C-R><C-W>']
+	if !empty(l:uspaces)
+		let l:cwords += ['<C-R><C-A>']
+	endif
+
+	for l:key in l:cwords
+		let l:plug = '<Plug>WordMotion_' . l:key
+		let l:is_upper = l:key ==# '<C-R><C-A>'
+		let l:rhs = printf('wordmotion#current(%d)', l:is_upper)
+		call s:define_map('c', 'noremap', '<expr>', l:plug, l:rhs)
+		if !l:nomap
+			let l:lhs = get(l:mappings, l:key, l:key)
+			call s:define_map('c', 'map', '', l:lhs, l:plug)
 		endif
 	endfor
-endfor
+endfunction
 
-let s:_.inner = {'aw' : 0, 'iw' : 1}
-
-let s:_.motions = ['aw', 'iw']
-if !empty(s:_.uspaces)
-	let s:_.motions += ['aW', 'iW']
-endif
-
-for s:_.motion in s:_.motions
-	for s:_.mode in ['x', 'o']
-		let s:_.map = s:_.plug . s:_.motion
-		let s:_.m = printf("'%s'", s:_.mode)
-		let s:_.i = s:_.inner[tolower(s:_.motion)]
-		let s:_.u = s:_.motion =~# '\u'
-		let s:_.args = join(['v:count1', s:_.m, s:_.i, s:_.u], ', ')
-		let s:_.rhs = printf(':<C-U>call wordmotion#object(%s)<CR>', s:_.args)
-		execute s:_.mode . 'noremap' '<silent>' s:_.map s:_.rhs
-		call s:_.add_existing(s:_.mode, s:_.map, s:_.rhs)
-		if s:_.nomap
-			continue
-		endif
-		let s:_.default = s:_.motion[0] . s:_.prefix . s:_.motion[1]
-		let s:_.lhs = get(s:_.mappings, s:_.motion, s:_.default)
-		if !empty(s:_.lhs)
-			execute s:_.mode . 'map' '<silent>' s:_.lhs s:_.map
-			call s:_.add_existing(s:_.mode, s:_.lhs, s:_.map)
-		endif
-	endfor
-endfor
-
-let s:_.motions = ['<C-R><C-W>']
-if !empty(s:_.uspaces)
-	let s:_.motions += ['<C-R><C-A>']
-endif
-
-for s:_.motion in s:_.motions
-	let s:_.map = s:_.plug . s:_.motion
-	let s:_.mode = 'c'
-	let s:_.u = s:_.motion == '<C-R><C-A>'
-	let s:_.rhs = printf('wordmotion#current(%d)', s:_.u)
-	execute s:_.mode . 'noremap' '<expr>' s:_.map s:_.rhs
-	call s:_.add_existing(s:_.mode, s:_.map, s:_.rhs)
-	if s:_.nomap
-		continue
-	endif
-	let s:_.lhs = get(s:_.mappings, s:_.motion, s:_.motion)
-	if !empty(s:_.lhs)
-		execute s:_.mode . 'map' s:_.lhs s:_.map
-		call s:_.add_existing(s:_.mode, s:_.lhs, s:_.map)
-	endif
-endfor
-
-let &cpoptions = s:_.cpo
-unlet s:_
+try
+	call s:setup()
+finally
+	let &cpoptions = s:save_cpo
+	unlet s:save_cpo
+endtry

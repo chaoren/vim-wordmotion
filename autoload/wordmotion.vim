@@ -1,3 +1,6 @@
+let s:save_cpo = &cpoptions
+set cpoptions&vim
+
 function wordmotion#init()
 	let l:_ = {}
 
@@ -96,7 +99,8 @@ function wordmotion#motion(count, mode, flags, uppercase, extra, ...)
 		let l:cw = 0
 	endif
 
-	if a:mode == 'x'
+	if a:mode ==# 'x' && mode() !~# "^[vV\<C-V>]"
+		" Fallback for non-<Cmd> callers; gv while already in Visual swaps selections.
 		normal! gv
 	elseif a:mode == 'o' && l:flags =~# 'e'
 		" need to make this inclusive for operator pending mode
@@ -179,15 +183,32 @@ function wordmotion#object(count, mode, inner, uppercase)
 	let l:s = a:uppercase ? s:us : s:s
 	let l:S = a:uppercase ? s:uS : s:S
 
-	if a:mode == 'x'
-		normal! gv
-		if getpos("'<") == getpos("'>")
-			" no existing selection, exit visual mode
-			execute 'normal!' visualmode()
+	if a:mode ==# 'x'
+		if mode() !~# "^[vV\<C-V>]"
+			" Fallback for non-<Cmd> callers; gv while already in Visual swaps selections.
+			normal! gv
+		endif
+		" <Cmd> stays in Visual mode, so '<, '>, and visualmode() are stale.
+		let l:vmode = mode()
+		let l:anchor = getpos('v')
+		let l:cursor = getpos('.')
+		if l:anchor == l:cursor
+			if l:vmode =~# "^[vV\<C-V>]"
+				" no existing selection, exit visual mode
+				execute 'normal!' l:vmode
+			endif
 		else
+			" Match Vim's aw/iw: switch linewise Visual to characterwise.
+			if mode(1) ==# 'V'
+				normal! v
+			elseif mode(1) ==# 'Vs'
+				" Avoid dropping into Select mode.
+				execute "normal! v\<C-G>"
+			endif
 			let l:existing_selection = 1
-			let l:start = getpos('.')
-			if l:start == getpos("'<")
+			if l:cursor[1] < l:anchor[1]
+			\ || (l:cursor[1] == l:anchor[1] && (l:cursor[2] < l:anchor[2]
+			\ || (l:cursor[2] == l:anchor[2] && l:cursor[3] < l:anchor[3])))
 				let l:flags = 'b'
 				let l:backwards = 1
 			endif
@@ -265,7 +286,7 @@ function wordmotion#current(uppercase)
 endfunction
 
 function wordmotion#reload()
-	unlet g:loaded_wordmotion
+	unlet! g:loaded_wordmotion
 	runtime plugin/wordmotion.vim
 endfunction
 
@@ -277,3 +298,6 @@ function wordmotion#_default()
 	unlet! g:wordmotion_uppercase_spaces
 	call wordmotion#reload()
 endfunction
+
+let &cpoptions = s:save_cpo
+unlet s:save_cpo
